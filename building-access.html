@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Building Access Control</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.10.0/dist/tabler-icons.min.css" />
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #ffffff;
+    --bg-secondary: #f5f5f3;
+    --bg-tertiary: #eeecea;
+    --text-primary: #1a1a18;
+    --text-secondary: #5a5a56;
+    --text-tertiary: #999892;
+    --border: rgba(0,0,0,0.12);
+    --border-mid: rgba(0,0,0,0.2);
+    --radius-md: 8px;
+    --radius-lg: 12px;
+    --blue-bg: #E6F1FB;
+    --blue-mid: #185FA5;
+    --blue-dark: #0C447C;
+    --blue-text: #042C53;
+    --green-bg: #EAF3DE;
+    --green-dark: #27500A;
+    --green-mid: #3B6D11;
+    --red-bg: #FCEBEB;
+    --red-dark: #791F1F;
+    --red-mid: #A32D2D;
+    --amber-bg: #FAEEDA;
+    --amber-dark: #633806;
+    --amber-mid: #854F0B;
+    --amber-border: #EF9F27;
+    --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --font-mono: 'SF Mono', 'Fira Mono', monospace;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1e1e1c;
+      --bg-secondary: #2a2a28;
+      --bg-tertiary: #141412;
+      --text-primary: #f0ede8;
+      --text-secondary: #a8a49e;
+      --text-tertiary: #6e6a64;
+      --border: rgba(255,255,255,0.1);
+      --border-mid: rgba(255,255,255,0.18);
+      --blue-bg: #042C53;
+      --blue-mid: #378ADD;
+      --blue-dark: #85B7EB;
+      --blue-text: #B5D4F4;
+      --green-bg: #173404;
+      --green-dark: #C0DD97;
+      --green-mid: #639922;
+      --red-bg: #501313;
+      --red-dark: #F7C1C1;
+      --red-mid: #E24B4A;
+      --amber-bg: #412402;
+      --amber-dark: #FAC775;
+      --amber-mid: #EF9F27;
+      --amber-border: #854F0B;
+    }
+  }
+
+  body {
+    font-family: var(--font);
+    background: var(--bg-tertiary);
+    color: var(--text-primary);
+    min-height: 100vh;
+    padding: 1.5rem 1rem;
+  }
+
+  .app { max-width: 640px; margin: 0 auto; }
+
+  .header {
+    display: flex; align-items: center; gap: 14px;
+    background: var(--bg); border: 0.5px solid var(--border);
+    border-radius: var(--radius-lg); padding: 1.25rem 1.5rem;
+    margin-bottom: 1.25rem;
+  }
+  .header-icon {
+    width: 46px; height: 46px; border-radius: 10px;
+    background: var(--blue-mid); display: flex;
+    align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .header-icon i { color: #E6F1FB; font-size: 22px; }
+  .header-title { font-size: 18px; font-weight: 600; color: var(--text-primary); }
+  .header-sub { font-size: 13px; color: var(--text-secondary); margin-top: 2px; }
+
+  .tabs {
+    display: flex; gap: 4px; background: var(--bg-secondary);
+    border-radius: var(--radius-md); padding: 4px; margin-bottom: 1.25rem;
+  }
+  .tab {
+    flex: 1; padding: 8px 4px; border: none; background: transparent;
+    border-radius: 6px; font-size: 14px; color: var(--text-secondary);
+    cursor: pointer; font-family: var(--font); transition: all 0.15s;
+  }
+  .tab i { margin-right: 5px; font-size: 15px; vertical-align: -2px; }
+  .tab.active {
+    background: var(--bg); color: var(--text-primary); font-weight: 500;
+    border: 0.5px solid var(--border);
+  }
+
+  .card {
+    background: var(--bg); border: 0.5px solid var(--border);
+    border-radius: var(--radius-lg); padding: 1.5rem; margin-bottom: 1rem;
+  }
+
+  .section-label {
+    font-size: 11px; font-weight: 600; color: var(--text-tertiary);
+    text-transform: uppercase; letter-spacing: 0.07em; margin-bottom: 1rem;
+  }
+
+  .step-indicator { display: flex; align-items: center; margin-bottom: 1.5rem; }
+  .step-dot {
+    width: 28px; height: 28px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 600; flex-shrink: 0; transition: all 0.2s;
+  }
+  .step-dot.done { background: var(--blue-dark); color: var(--blue-bg); }
+  .step-dot.active { background: var(--blue-mid); color: #E6F1FB; box-shadow: 0 0 0 3px rgba(24,95,165,0.25); }
+  .step-dot.pending { background: var(--bg-secondary); color: var(--text-tertiary); border: 0.5px solid var(--border); }
+  .step-line { flex: 1; height: 1px; background: var(--border); }
+  .step-line.done { background: var(--blue-mid); }
+
+  .field-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+  .field-grid.full { grid-template-columns: 1fr; }
+  .field { display: flex; flex-direction: column; gap: 5px; }
+  .field label { font-size: 13px; color: var(--text-secondary); font-weight: 500; }
+  .field input, .field select, .field textarea {
+    font-family: var(--font); font-size: 14px; padding: 8px 10px;
+    border: 0.5px solid var(--border-mid); border-radius: var(--radius-md);
+    background: var(--bg); color: var(--text-primary); outline: none;
+    transition: border-color 0.15s;
+  }
+  .field input:focus, .field select:focus, .field textarea:focus {
+    border-color: var(--blue-mid); box-shadow: 0 0 0 3px rgba(24,95,165,0.15);
+  }
+  .field textarea { resize: vertical; min-height: 76px; }
+  .required { color: var(--red-mid); }
+  .hint { font-size: 12px; color: var(--text-tertiary); }
+  .error-msg { color: var(--red-mid); font-size: 12px; display: none; margin-top: 2px; }
+
+  .id-toggle { display: flex; gap: 8px; margin-bottom: 12px; }
+  .id-btn {
+    flex: 1; padding: 9px; border: 0.5px solid var(--border-mid);
+    border-radius: var(--radius-md); background: transparent;
+    font-size: 13px; color: var(--text-secondary); cursor: pointer;
+    font-family: var(--font); transition: all 0.15s;
+  }
+  .id-btn i { margin-right: 5px; vertical-align: -2px; }
+  .id-btn.active { background: var(--blue-bg); border-color: var(--blue-mid); color: var(--blue-text); font-weight: 500; }
+
+  .toggle-row {
+    display: flex; align-items: center; gap: 10px; padding: 10px 12px;
+    background: var(--bg-secondary); border-radius: var(--radius-md);
+    margin-bottom: 12px; cursor: pointer; user-select: none;
+  }
+  .toggle {
+    width: 36px; height: 20px; border-radius: 10px;
+    background: var(--border-mid); position: relative;
+    transition: background 0.2s; flex-shrink: 0; cursor: pointer;
+    border: none; outline: none;
+  }
+  .toggle.on { background: var(--blue-mid); }
+  .toggle::after {
+    content: ''; position: absolute; width: 14px; height: 14px;
+    border-radius: 50%; background: white; top: 3px; left: 3px; transition: left 0.2s;
+  }
+  .toggle.on::after { left: 19px; }
+  .toggle-label { font-size: 14px; color: var(--text-primary); }
+
+  .btn-row {
+    display: flex; gap: 10px; justify-content: flex-end;
+    margin-top: 1.5rem; padding-top: 1rem; border-top: 0.5px solid var(--border);
+  }
+  .btn {
+    padding: 9px 18px; border-radius: var(--radius-md); font-size: 14px;
+    font-weight: 500; cursor: pointer; font-family: var(--font);
+    border: 0.5px solid var(--border-mid); background: transparent;
+    color: var(--text-primary); transition: all 0.15s;
+  }
+  .btn i { font-size: 15px; vertical-align: -2px; }
+  .btn:hover { background: var(--bg-secondary); }
+  .btn.primary { background: var(--blue-mid); color: #E6F1FB; border-color: var(--blue-mid); }
+  .btn.primary:hover { background: var(--blue-dark); border-color: var(--blue-dark); }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  .confirm-table { width: 100%; font-size: 14px; border-collapse: collapse; }
+  .confirm-table td { padding: 9px 0; border-bottom: 0.5px solid var(--border); vertical-align: top; }
+  .confirm-table td:first-child { color: var(--text-secondary); font-size: 13px; width: 42%; }
+  .confirm-table td:last-child { font-weight: 500; }
+  .confirm-table tr:last-child td { border-bottom: none; }
+
+  .privacy-note {
+    margin-top: 1rem; padding: 10px 12px;
+    background: var(--bg-secondary); border-radius: var(--radius-md);
+    font-size: 12px; color: var(--text-secondary);
+  }
+  .privacy-note i { margin-right: 4px; vertical-align: -2px; }
+
+  .success-screen { text-align: center; padding: 2rem 1rem; }
+  .success-icon {
+    width: 64px; height: 64px; border-radius: 50%;
+    background: var(--green-bg); display: flex; align-items: center;
+    justify-content: center; margin: 0 auto 1rem;
+  }
+  .success-icon i { font-size: 28px; color: var(--green-mid); }
+  .success-title { font-size: 20px; font-weight: 600; color: var(--text-primary); margin-bottom: 8px; }
+  .success-sub { font-size: 14px; color: var(--text-secondary); margin-bottom: 1.5rem; line-height: 1.6; }
+  .ref-badge {
+    display: inline-block; background: var(--blue-bg); color: var(--blue-text);
+    font-size: 13px; font-weight: 600; padding: 7px 16px;
+    border-radius: var(--radius-md); letter-spacing: 0.06em;
+    font-family: var(--font-mono);
+  }
+
+  .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 1rem; }
+  .stat-card { background: var(--bg-secondary); border-radius: var(--radius-md); padding: 12px 14px; }
+  .stat-val { font-size: 24px; font-weight: 600; color: var(--text-primary); }
+  .stat-lbl { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+
+  .log-wrap { background: var(--bg); border: 0.5px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; margin-bottom: 10px; }
+  .log-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .log-table th { text-align: left; padding: 9px 12px; color: var(--text-tertiary); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; border-bottom: 0.5px solid var(--border); background: var(--bg-secondary); }
+  .log-table td { padding: 10px 12px; border-bottom: 0.5px solid var(--border); color: var(--text-primary); vertical-align: middle; }
+  .log-table tr:last-child td { border-bottom: none; }
+  .log-table tr:hover td { background: var(--bg-secondary); }
+  .badge { display: inline-flex; align-items: center; gap: 3px; padding: 3px 8px; border-radius: 20px; font-size: 11px; font-weight: 600; }
+  .badge.in { background: var(--green-bg); color: var(--green-dark); }
+  .mono { font-family: var(--font-mono); font-size: 11px; color: var(--text-tertiary); }
+
+  .empty-state { text-align: center; padding: 3rem 1rem; color: var(--text-tertiary); font-size: 14px; }
+  .empty-state i { font-size: 36px; display: block; margin-bottom: 10px; opacity: 0.4; }
+
+  .setup-warn {
+    background: var(--amber-bg); border: 0.5px solid var(--amber-border);
+    border-radius: var(--radius-md); padding: 12px 14px;
+    font-size: 13px; color: var(--amber-dark); margin-bottom: 1rem;
+    display: flex; gap: 10px; align-items: flex-start; line-height: 1.5;
+  }
+  .setup-warn i { flex-shrink: 0; font-size: 16px; color: var(--amber-mid); margin-top: 1px; }
+
+  .config-field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 14px; }
+  .config-field label { font-size: 13px; color: var(--text-secondary); font-weight: 500; }
+  .config-field input {
+    font-family: var(--font); font-size: 14px; padding: 8px 10px;
+    border: 0.5px solid var(--border-mid); border-radius: var(--radius-md);
+    background: var(--bg); color: var(--text-primary); outline: none;
+  }
+  .config-field input:focus { border-color: var(--blue-mid); box-shadow: 0 0 0 3px rgba(24,95,165,0.15); }
+  .config-field .hint { font-size: 12px; color: var(--text-tertiary); }
+
+  .saved-toast {
+    display: none; margin-top: 10px; font-size: 13px; color: var(--green-dark);
+    background: var(--green-bg); padding: 8px 12px; border-radius: var(--radius-md);
+  }
+  .saved-toast i { margin-right: 4px; vertical-align: -2px; }
+
+  .guide-step { display: flex; gap: 12px; margin-bottom: 12px; }
+  .guide-num {
+    width: 24px; height: 24px; border-radius: 50%; background: var(--blue-bg);
+    color: var(--blue-text); font-size: 12px; font-weight: 600;
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 1px;
+  }
+  .guide-text { font-size: 13px; color: var(--text-secondary); line-height: 1.6; }
+  .guide-text a { color: var(--blue-mid); text-decoration: none; }
+  .guide-text a:hover { text-decoration: underline; }
+  .guide-text strong { color: var(--text-primary); font-weight: 600; }
+
+  details summary { cursor: pointer; font-weight: 600; font-size: 13px; color: var(--text-primary); padding: 6px 0; }
+  pre.script-box {
+    margin-top: 8px; background: var(--bg-secondary); border-radius: var(--radius-md);
+    padding: 12px; font-size: 11px; overflow-x: auto; font-family: var(--font-mono);
+    line-height: 1.6; white-space: pre-wrap; border: 0.5px solid var(--border);
+    color: var(--text-primary);
+  }
+
+  .spinner {
+    display: inline-block; width: 14px; height: 14px;
+    border: 2px solid rgba(255,255,255,0.3); border-top-color: white;
+    border-radius: 50%; animation: spin 0.7s linear infinite;
+    vertical-align: -2px; margin-right: 6px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  @media (max-width: 480px) {
+    body { padding: 1rem 0.75rem; }
+    .field-grid { grid-template-columns: 1fr; }
+    .stats-grid { grid-template-columns: 1fr 1fr; }
+    .tab { font-size: 12px; }
+    .tab i { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="app" id="app">
+
+  <div class="header">
+    <div class="header-icon"><i class="ti ti-building" aria-hidden="true"></i></div>
+    <div>
+      <div class="header-title" id="site-title">Building Access Control</div>
+      <div class="header-sub">Visitor registration &amp; management</div>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('register')" id="tab-register"><i class="ti ti-user-plus" aria-hidden="true"></i>Register visitor</button>
+    <button class="tab" onclick="switchTab('log')" id="tab-log"><i class="ti ti-list" aria-hidden="true"></i>Access log</button>
+    <button class="tab" onclick="switchTab('setup')" id="tab-setup"><i class="ti ti-settings" aria-hidden="true"></i>Setup</button>
+  </div>
+
+  <div id="view-register"><div id="step-container"></div></div>
+
+  <div id="view-log" style="display:none">
+    <div class="stats-grid" id="stats-grid"></div>
+    <div class="log-wrap"><div id="log-content"></div></div>
+    <div style="display:flex;justify-content:flex-end">
+      <button class="btn" onclick="exportCSV()"><i class="ti ti-download" aria-hidden="true" style="margin-right:6px"></i>Export CSV</button>
+    </div>
+  </div>
+
+  <div id="view-setup" style="display:none">
+    <div class="card">
+      <div class="section-label">Google Sheets integration</div>
+      <div class="setup-warn">
+        <i class="ti ti-alert-triangle" aria-hidden="true"></i>
+        <div>To save visitor data to Google Sheets, you need a <strong>Google Apps Script Web App URL</strong>. Follow the setup guide below — it takes about 3 minutes.</div>
+      </div>
+      <div class="config-field">
+        <label>Apps Script Web App URL</label>
+        <input type="url" id="sheets-url" placeholder="https://script.google.com/macros/s/.../exec" />
+        <span class="hint">Paste your deployed web app URL here</span>
+      </div>
+      <div class="config-field">
+        <label>Building / Site name</label>
+        <input type="text" id="building-name" placeholder="e.g. Head Office, Sandton" />
+      </div>
+      <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:0.5rem">
+        <button class="btn primary" onclick="saveConfig()"><i class="ti ti-check" aria-hidden="true" style="margin-right:6px"></i>Save settings</button>
+      </div>
+      <div class="saved-toast" id="config-saved"><i class="ti ti-check" aria-hidden="true"></i>Settings saved successfully</div>
+    </div>
+
+    <div class="card">
+      <div class="section-label">Google Apps Script setup guide</div>
+      <div class="guide-step">
+        <div class="guide-num">1</div>
+        <div class="guide-text">Open <a href="https://sheets.new" target="_blank">Google Sheets</a> and create a new spreadsheet. Name it <strong>Building Access Log</strong>.</div>
+      </div>
+      <div class="guide-step">
+        <div class="guide-num">2</div>
+        <div class="guide-text">In the spreadsheet, go to <strong>Extensions → Apps Script</strong>. A script editor will open.</div>
+      </div>
+      <div class="guide-step">
+        <div class="guide-num">3</div>
+        <div class="guide-text">
+          Delete all existing code and paste the script below. Then click <strong>Deploy → New deployment</strong>. Choose <strong>Web app</strong>, set "Execute as" to <strong>Me</strong>, and "Who has access" to <strong>Anyone</strong>. Click Deploy and copy the Web App URL.
+          <details style="margin-top:10px">
+            <summary>Show Apps Script code</summary>
+            <pre class="script-box" id="script-code"></pre>
+            <button class="btn" style="margin-top:8px;font-size:12px" onclick="copyScript()"><i class="ti ti-copy" aria-hidden="true" style="margin-right:4px"></i>Copy code</button>
+          </details>
+        </div>
+      </div>
+      <div class="guide-step">
+        <div class="guide-num">4</div>
+        <div class="guide-text">Paste the Web App URL in the field above and click <strong>Save settings</strong>. Visitor sign-ins will now appear in your Google Sheet automatically.</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const APPS_SCRIPT = `function doPost(e) {
+  try {
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var sheet = ss.getSheetByName("Visitors") || ss.insertSheet("Visitors");
+    if (sheet.getLastRow() === 0) {
+      sheet.appendRow([
+        "Ref", "Timestamp", "Name", "Surname", "Company",
+        "ID Type", "ID Number", "Host", "Reason",
+        "Vehicle Reg", "Sign-in Time", "Status"
+      ]);
+      sheet.getRange(1, 1, 1, 12).setFontWeight("bold");
+      sheet.setFrozenRows(1);
+    }
+    var data = JSON.parse(e.postData.contents);
+    sheet.appendRow([
+      data.ref,
+      new Date().toISOString(),
+      data.name,
+      data.surname,
+      data.company,
+      data.idType === "sa" ? "SA ID" : "Passport",
+      data.idNumber,
+      data.host,
+      data.reason,
+      data.vehicleReg || "",
+      new Date().toLocaleTimeString(),
+      "Signed In"
+    ]);
+    return ContentService
+      .createTextOutput(JSON.stringify({ success: true }))
+      .setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService
+      .createTextOutput(JSON.stringify({ success: false, error: err.message }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}`;
+
+document.getElementById('script-code').textContent = APPS_SCRIPT;
+
+// --- State ---
+let currentTab = 'register';
+let currentStep = 0;
+let hasVehicle = false;
+let idType = 'sa';
+let formData = {};
+let visitLog = [];
+let config = { sheetsUrl: '', buildingName: '' };
+
+// Load persisted data
+try {
+  const c = localStorage.getItem('bac_config');
+  if (c) config = JSON.parse(c);
+  const l = localStorage.getItem('bac_log');
+  if (l) visitLog = JSON.parse(l);
+} catch(e) {}
+
+updateSiteTitle();
+
+// --- Config ---
+function saveConfig() {
+  config.sheetsUrl = document.getElementById('sheets-url').value.trim();
+  config.buildingName = document.getElementById('building-name').value.trim();
+  try { localStorage.setItem('bac_config', JSON.stringify(config)); } catch(e) {}
+  updateSiteTitle();
+  const el = document.getElementById('config-saved');
+  el.style.display = 'block';
+  setTimeout(() => { el.style.display = 'none'; }, 2500);
+}
+
+function updateSiteTitle() {
+  const name = config.buildingName || 'Building Access Control';
+  document.getElementById('site-title').textContent = name;
+  document.title = name;
+}
+
+function copyScript() {
+  navigator.clipboard.writeText(APPS_SCRIPT).then(() => {
+    const btn = event.target.closest('button');
+    const orig = btn.innerHTML;
+    btn.innerHTML = '<i class="ti ti-check" style="margin-right:4px;vertical-align:-2px"></i>Copied!';
+    setTimeout(() => { btn.innerHTML = orig; }, 1800);
+  });
+}
+
+// --- Tab switching ---
+function switchTab(tab) {
+  currentTab = tab;
+  ['register','log','setup'].forEach(t => {
+    document.getElementById('view-' + t).style.display = t === tab ? 'block' : 'none';
+    document.getElementById('tab-' + t).classList.toggle('active', t === tab);
+  });
+  if (tab === 'log') renderLog();
+  if (tab === 'setup') {
+    document.getElementById('sheets-url').value = config.sheetsUrl || '';
+    document.getElementById('building-name').value = config.buildingName || '';
+  }
+  if (tab === 'register') {
+    currentStep = 0; hasVehicle = false; idType = 'sa'; formData = {};
+    renderStep();
+  }
+}
+
+// --- ID type ---
+function setIdType(type) {
+  idType = type;
+  document.querySelectorAll('.id-btn').forEach(b => b.classList.remove('active'));
+  event.target.closest('.id-btn').classList.add('active');
+  document.getElementById('id-label').textContent = (type === 'sa' ? 'South African ID number' : 'Passport number') + ' *';
+  const inp = document.getElementById('f-idnum');
+  inp.placeholder = type === 'sa' ? '13-digit ID number' : 'Passport number';
+  inp.maxLength = type === 'sa' ? 13 : 20;
+  document.getElementById('id-hint').textContent = type === 'sa' ? 'Must be 13 digits' : 'As shown on your passport';
+}
+
+// --- Vehicle toggle ---
+function toggleVehicle() {
+  hasVehicle = !hasVehicle;
+  document.getElementById('veh-toggle').classList.toggle('on', hasVehicle);
+  document.getElementById('vehicle-field').style.display = hasVehicle ? 'block' : 'none';
+}
+
+// --- Step rendering ---
+function renderStep() {
+  const c = document.getElementById('step-container');
+  if (currentStep === 3) { renderSuccess(); return; }
+
+  // Step indicator
+  const steps = ['Personal details', 'Visit details', 'Confirmation'];
+  let html = '<div class="step-indicator">';
+  steps.forEach((s, i) => {
+    const cls = i < currentStep ? 'done' : i === currentStep ? 'active' : 'pending';
+    const icon = i < currentStep ? '<i class="ti ti-check" style="font-size:13px" aria-hidden="true"></i>' : (i + 1);
+    html += `<div class="step-dot ${cls}" title="${s}">${icon}</div>`;
+    if (i < steps.length - 1) html += `<div class="step-line ${i < currentStep ? 'done' : ''}"></div>`;
+  });
+  html += '</div>';
+
+  if (currentStep === 0) {
+    html += `
+    <div class="card">
+      <div class="section-label">Step 1 of 3 — Personal details</div>
+      <div class="field-grid">
+        <div class="field"><label for="f-name">Name <span class="required">*</span></label><input type="text" id="f-name" placeholder="First name" autocomplete="given-name" value="${formData.name||''}" /></div>
+        <div class="field"><label for="f-surname">Surname <span class="required">*</span></label><input type="text" id="f-surname" placeholder="Last name" autocomplete="family-name" value="${formData.surname||''}" /></div>
+      </div>
+      <div class="field-grid full">
+        <div class="field"><label for="f-company">Company / Organisation <span class="required">*</span></label><input type="text" id="f-company" placeholder="Your company name" autocomplete="organization" value="${formData.company||''}" /></div>
+      </div>
+      <div class="field" style="margin-bottom:12px">
+        <label>Identification type <span class="required">*</span></label>
+        <div class="id-toggle">
+          <button class="id-btn ${idType==='sa'?'active':''}" onclick="setIdType('sa')"><i class="ti ti-id" aria-hidden="true"></i>SA ID</button>
+          <button class="id-btn ${idType==='passport'?'active':''}" onclick="setIdType('passport')"><i class="ti ti-passport" aria-hidden="true"></i>Passport</button>
+        </div>
+      </div>
+      <div class="field-grid full">
+        <div class="field">
+          <label id="id-label" for="f-idnum">${idType==='sa'?'South African ID number':'Passport number'} <span class="required">*</span></label>
+          <input type="text" id="f-idnum" placeholder="${idType==='sa'?'13-digit ID number':'Passport number'}" value="${formData.idNumber||''}" maxlength="${idType==='sa'?13:20}" inputmode="${idType==='sa'?'numeric':'text'}" />
+          <span class="hint" id="id-hint">${idType==='sa'?'Must be 13 digits':'As shown on your passport'}</span>
+          <div class="error-msg" id="id-error">${idType==='sa'?'Please enter a valid 13-digit SA ID number.':'Please enter a valid passport number.'}</div>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="btn primary" onclick="nextStep()">Next <i class="ti ti-arrow-right" aria-hidden="true" style="margin-left:4px"></i></button>
+      </div>
+    </div>`;
+  }
+
+  if (currentStep === 1) {
+    html += `
+    <div class="card">
+      <div class="section-label">Step 2 of 3 — Visit details</div>
+      <div class="field-grid full">
+        <div class="field"><label for="f-host">Person being visited <span class="required">*</span></label><input type="text" id="f-host" placeholder="Full name of your host" value="${formData.host||''}" /></div>
+      </div>
+      <div class="field-grid full">
+        <div class="field"><label for="f-reason">Reason for visit <span class="required">*</span></label><textarea id="f-reason" placeholder="Briefly describe the purpose of your visit...">${formData.reason||''}</textarea></div>
+      </div>
+      <div class="toggle-row" onclick="toggleVehicle()">
+        <button class="toggle ${hasVehicle?'on':''}" id="veh-toggle" aria-label="Toggle vehicle" type="button"></button>
+        <span class="toggle-label"><i class="ti ti-car" aria-hidden="true" style="margin-right:6px;vertical-align:-2px"></i>I have a vehicle on the premises</span>
+      </div>
+      <div id="vehicle-field" style="display:${hasVehicle?'block':'none'}">
+        <div class="field-grid full">
+          <div class="field">
+            <label for="f-vehiclereg">Vehicle registration number</label>
+            <input type="text" id="f-vehiclereg" placeholder="e.g. CA 123-456" value="${formData.vehicleReg||''}" style="text-transform:uppercase" />
+          </div>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="btn" onclick="prevStep()"><i class="ti ti-arrow-left" aria-hidden="true" style="margin-right:4px"></i>Back</button>
+        <button class="btn primary" onclick="nextStep()">Review <i class="ti ti-arrow-right" aria-hidden="true" style="margin-left:4px"></i></button>
+      </div>
+    </div>`;
+  }
+
+  if (currentStep === 2) {
+    const masked = formData.idNumber
+      ? formData.idNumber.slice(0, -4).replace(/./g, '•') + formData.idNumber.slice(-4)
+      : '';
+    html += `
+    <div class="card">
+      <div class="section-label">Step 3 of 3 — Confirm your details</div>
+      <table class="confirm-table">
+        ${cRow('Name', formData.name + ' ' + formData.surname)}
+        ${cRow('Company', formData.company)}
+        ${cRow('ID type', formData.idType === 'sa' ? 'South African ID' : 'Passport')}
+        ${cRow('ID number', masked)}
+        ${cRow('Visiting', formData.host)}
+        ${cRow('Reason', formData.reason)}
+        ${formData.vehicleReg ? cRow('Vehicle', formData.vehicleReg) : ''}
+        ${cRow('Sign-in time', new Date().toLocaleTimeString('en-ZA', {hour:'2-digit',minute:'2-digit'}))}
+      </table>
+      <div class="privacy-note">
+        <i class="ti ti-shield-check" aria-hidden="true"></i>
+        Your information is collected for building access purposes only and is processed securely.
+      </div>
+      <div class="btn-row">
+        <button class="btn" onclick="prevStep()"><i class="ti ti-arrow-left" aria-hidden="true" style="margin-right:4px"></i>Back</button>
+        <button class="btn primary" id="submit-btn" onclick="submitForm()"><i class="ti ti-login" aria-hidden="true" style="margin-right:6px"></i>Sign in</button>
+      </div>
+    </div>`;
+  }
+
+  c.innerHTML = html;
+}
+
+function cRow(label, val) {
+  if (!val) return '';
+  return `<tr><td>${label}</td><td>${val}</td></tr>`;
+}
+
+// --- Validation ---
+function validateStep0() {
+  const name = document.getElementById('f-name').value.trim();
+  const surname = document.getElementById('f-surname').value.trim();
+  const company = document.getElementById('f-company').value.trim();
+  const idnum = document.getElementById('f-idnum').value.trim();
+  const errEl = document.getElementById('id-error');
+  errEl.style.display = 'none';
+  if (!name || !surname || !company || !idnum) {
+    alert('Please fill in all required fields.');
+    return false;
+  }
+  if (idType === 'sa' && !/^\d{13}$/.test(idnum)) {
+    errEl.style.display = 'block';
+    return false;
+  }
+  if (idType === 'passport' && idnum.length < 5) {
+    errEl.style.display = 'block';
+    return false;
+  }
+  formData.name = name;
+  formData.surname = surname;
+  formData.company = company;
+  formData.idNumber = idnum;
+  formData.idType = idType;
+  return true;
+}
+
+function validateStep1() {
+  const host = document.getElementById('f-host').value.trim();
+  const reason = document.getElementById('f-reason').value.trim();
+  if (!host || !reason) {
+    alert('Please fill in all required fields.');
+    return false;
+  }
+  formData.host = host;
+  formData.reason = reason;
+  formData.vehicleReg = hasVehicle
+    ? (document.getElementById('f-vehiclereg').value.trim().toUpperCase())
+    : '';
+  return true;
+}
+
+function nextStep() {
+  if (currentStep === 0 && !validateStep0()) return;
+  if (currentStep === 1 && !validateStep1()) return;
+  currentStep++;
+  renderStep();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function prevStep() {
+  currentStep--;
+  renderStep();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// --- Submit ---
+async function submitForm() {
+  const btn = document.getElementById('submit-btn');
+  btn.innerHTML = '<span class="spinner"></span>Signing in...';
+  btn.disabled = true;
+
+  const ref = 'BAC-' + Date.now().toString(36).toUpperCase().slice(-6);
+  const now = new Date();
+  const entry = {
+    ...formData,
+    ref,
+    timestamp: now.toISOString(),
+    signIn: now.toLocaleTimeString('en-ZA', {hour:'2-digit', minute:'2-digit'}),
+    status: 'Signed In'
+  };
+
+  visitLog.unshift(entry);
+  try { localStorage.setItem('bac_log', JSON.stringify(visitLog.slice(0, 500))); } catch(e) {}
+
+  if (config.sheetsUrl) {
+    try {
+      await fetch(config.sheetsUrl, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(entry)
+      });
+    } catch(e) {}
+  }
+
+  currentStep = 3;
+  renderSuccess(ref, entry);
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function renderSuccess(ref, entry) {
+  document.getElementById('step-container').innerHTML = `
+  <div class="card">
+    <div class="success-screen">
+      <div class="success-icon"><i class="ti ti-check" aria-hidden="true"></i></div>
+      <div class="success-title">Welcome, ${entry.name}!</div>
+      <div class="success-sub">You have been signed in successfully.<br>Please proceed to reception or your host.</div>
+      <div class="ref-badge">${ref}</div>
+      <div style="margin-top:1.5rem;display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+        <button class="btn primary" onclick="newVisitor()"><i class="ti ti-user-plus" aria-hidden="true" style="margin-right:6px"></i>Register another visitor</button>
+        <button class="btn" onclick="switchTab('log')"><i class="ti ti-list" aria-hidden="true" style="margin-right:6px"></i>View access log</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+function newVisitor() {
+  currentStep = 0; hasVehicle = false; idType = 'sa'; formData = {};
+  renderStep();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// --- Access log ---
+function renderLog() {
+  const today = new Date().toISOString().slice(0, 10);
+  const todayCount = visitLog.filter(v => v.timestamp && v.timestamp.startsWith(today)).length;
+  const vehicleCount = visitLog.filter(v => v.vehicleReg).length;
+
+  document.getElementById('stats-grid').innerHTML = `
+    <div class="stat-card"><div class="stat-val">${visitLog.length}</div><div class="stat-lbl">Total visitors</div></div>
+    <div class="stat-card"><div class="stat-val">${todayCount}</div><div class="stat-lbl">Today</div></div>
+    <div class="stat-card"><div class="stat-val">${vehicleCount}</div><div class="stat-lbl">With vehicles</div></div>`;
+
+  if (!visitLog.length) {
+    document.getElementById('log-content').innerHTML = `
+      <div class="empty-state">
+        <i class="ti ti-clipboard-list" aria-hidden="true"></i>
+        No visitors signed in yet
+      </div>`;
+    return;
+  }
+
+  const rows = visitLog.slice(0, 100).map(v => `
+    <tr>
+      <td>${v.signIn || '—'}</td>
+      <td><strong>${v.name} ${v.surname}</strong><br><span style="font-size:12px;color:var(--text-tertiary)">${v.company}</span></td>
+      <td>${v.host}</td>
+      <td>${v.vehicleReg || '—'}</td>
+      <td><span class="badge in"><i class="ti ti-arrow-down-right" aria-hidden="true" style="font-size:10px"></i> ${v.status || 'Signed In'}</span></td>
+      <td><span class="mono">${v.ref}</span></td>
+    </tr>`).join('');
+
+  document.getElementById('log-content').innerHTML = `
+    <table class="log-table">
+      <thead><tr><th>Time</th><th>Visitor</th><th>Host</th><th>Vehicle</th><th>Status</th><th>Ref</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>`;
+}
+
+// --- CSV export ---
+function exportCSV() {
+  if (!visitLog.length) { alert('No records to export.'); return; }
+  const headers = ['Ref','Timestamp','Name','Surname','Company','ID Type','ID Number','Host','Reason','Vehicle Reg','Sign-in Time','Status'];
+  const rows = visitLog.map(v =>
+    [v.ref, v.timestamp, v.name, v.surname, v.company,
+     v.idType === 'sa' ? 'SA ID' : 'Passport',
+     v.idNumber, v.host, v.reason, v.vehicleReg || '',
+     v.signIn, v.status || 'Signed In'
+    ].map(f => '"' + String(f || '').replace(/"/g, '""') + '"').join(',')
+  );
+  const csv = [headers.join(','), ...rows].join('\n');
+  const a = document.createElement('a');
+  a.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(csv);
+  a.download = 'access-log-' + new Date().toISOString().slice(0, 10) + '.csv';
+  a.click();
+}
+
+// Boot
+renderStep();
+</script>
+</body>
+</html>
